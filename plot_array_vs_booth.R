@@ -1,220 +1,327 @@
 # ==============================================================================
-# Array vs Booth Architecture - Power & Energy Analysis Plots
-# Data source: Array_power_summary.csv & Booth_power_summary.csv (30 batches)
+# Array vs Radix-4 Booth Multiplier - 6 Statistical Plots (MT2013)
+# Data source: Yeu_Cau_Ve_6_Bieu_Do_R_MT2013.docx (N = 30 Batches across 5 Modes)
+# Usage: Run this script in RStudio or via `Rscript plot_array_vs_booth.R`
+#        Exports 6 high-resolution (300 DPI) PNG figures matching LaTeX report.
 # ==============================================================================
 
-# --- Display / Export Settings ---
-# Set save_png <- TRUE to save wide, high-res (300 DPI) 3-panel PNG files.
-# When save_png <- FALSE (for online runners), one_plot_per_page <- TRUE
-# prevents the online runner from squishing 3 plots into a tiny narrow box.
-save_png <- FALSE
-one_plot_per_page <- TRUE
-
-if (exists("options")) {
-  options(repr.plot.width = 16, repr.plot.height = 5.5)
-}
-
-start_fig <- function(filename, width_in = 16, height_in = 5.5) {
-  if (save_png) {
-    png(filename, width = width_in, height = height_in, units = "in", res = 300)
-    par(mfrow = c(1, 3), mar = c(4.5, 4.5, 3.2, 1.5), cex.main = 1.05)
-  } else if (one_plot_per_page) {
-    par(mfrow = c(1, 1), mar = c(4.8, 4.8, 3.5, 1.5), cex.main = 1.15, cex.lab = 1.05)
-  } else {
-    par(mfrow = c(1, 3), mar = c(4.5, 4.2, 3.0, 1.2), cex.main = 0.95)
+# Auto-install/load required packages
+required_pkgs <- c("ggplot2", "patchwork")
+for (pkg in required_pkgs) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    install.packages(pkg, repos = "https://cloud.r-project.org")
   }
 }
 
-end_fig <- function() {
-  if (save_png) dev.off()
+library(ggplot2)
+library(patchwork)
+
+# ==============================================================================
+# 0. Global Styling & Color Palette
+# ==============================================================================
+col_array <- "#C0392B" # Red (Square: shape = 15)
+col_booth <- "#1F618D" # Blue (Circle: shape = 16)
+
+theme_report <- function(base_size = 11) {
+  theme_bw(base_size = base_size, base_family = "serif") +
+    theme(
+      plot.title       = element_text(face = "bold", size = base_size + 1, hjust = 0.5),
+      axis.title       = element_text(face = "bold", size = base_size),
+      axis.text        = element_text(color = "black", size = base_size - 1),
+      legend.title     = element_text(face = "bold", size = base_size - 0.5),
+      legend.text      = element_text(size = base_size - 1),
+      legend.background = element_rect(fill = "white", color = "gray75", size = 0.4),
+      panel.grid.major = element_line(linetype = "dashed", color = "gray85", size = 0.4),
+      panel.grid.minor = element_blank(),
+      panel.border     = element_rect(color = "black", size = 0.7)
+    )
 }
 
 # ==============================================================================
-# 1. Dataset: Array vs Booth (30 batches)
+# 1. Master Dataset (N = 30 Batches across 5 Modes)
 # ==============================================================================
-batch <- 1:30
-
-# Note: Batches 1-6 are 0.0 in the repo CSVs (change 0 -> 1 if matching reference image)
-array_dyn_power  <- c(rep(0, 6), rep(4, 6), rep(8, 6), rep(6, 6), rep(9, 6))
-booth_dyn_power  <- c(rep(0, 6), rep(3, 6), rep(7, 6), rep(5, 6), rep(8, 6))
-
-array_tot_power  <- c(rep(103, 6), rep(107, 6), rep(111, 6), rep(109, 6), rep(112, 6))
-booth_tot_power  <- c(rep(103, 6), rep(106, 6), rep(110, 6), rep(108, 6), rep(111, 6))
-
-array_dyn_energy <- c(rep(0, 6), rep(28.62, 6), rep(57.24, 6), rep(42.93, 6), rep(64.395, 6))
-booth_dyn_energy <- c(rep(0, 6), rep(16.131, 6), rep(37.639, 6), rep(26.885, 6), rep(43.016, 6))
-
-col_array <- "#2b6cb0"
-col_booth <- "#e6842a"
-
-# ==============================================================================
-# FIGURE 1: Boxplot, Dynamic Energy Histogram + KDE, Batch-Series Profile
-# ==============================================================================
-start_fig("figure1_power_energy.png")
-
-# (a) Dynamic Power Distribution (Boxplot)
-boxplot(
-  list(Array = array_dyn_power, Booth = booth_dyn_power),
-  col = c(col_array, col_booth),
-  ylab = "Dynamic Power (mW)",
-  main = "(a) Dynamic Power Distribution (Boxplot)",
-  ylim = c(0, 9.5),
-  las = 1
+df <- data.frame(
+  Batch = 1:30,
+  Mode = factor(rep(0:4, each = 6), levels = 0:4, labels = paste("Mode", 0:4)),
+  Mode_Label = factor(
+    rep(c("Low Switching", "Sequential", "Alt. 0x55/0xAA", "Random", "Alt. 0x00/0xFF"), each = 6),
+    levels = c("Low Switching", "Sequential", "Alt. 0x55/0xAA", "Random", "Alt. 0x00/0xFF")
+  ),
+  Total_TC = c(
+    221, 154, 143, 234, 175, 171,
+    4707, 4685, 4676, 4789, 4672, 4801,
+    13282, 12882, 12880, 12945, 13073, 13088,
+    8108, 8158, 7863, 8137, 7951, 8129,
+    15779, 15575, 15809, 15634, 15356, 15513
+  ),
+  f_sw = c(
+    0.7239, 0.5045, 0.4684, 0.7665, 0.5732, 0.5601,
+    15.4186, 15.3466, 15.3171, 15.6872, 15.3040, 15.7265,
+    43.5076, 42.1973, 42.1908, 42.4037, 42.8230, 42.8721,
+    26.5592, 26.7230, 25.7567, 26.6542, 26.0449, 26.6280,
+    51.6870, 51.0187, 51.7852, 51.2120, 50.3014, 50.8156
+  ),
+  Toggle = c(
+    11.583, 8.071, 7.495, 12.264, 9.172, 8.962,
+    246.698, 245.545, 245.073, 250.996, 244.864, 251.625,
+    696.122, 675.157, 675.052, 678.459, 685.168, 685.954,
+    424.948, 427.568, 412.107, 426.468, 416.719, 426.048,
+    826.992, 816.300, 828.564, 819.392, 804.822, 813.050
+  ),
+  Arr_Pdyn   = c(rep(1.0, 6), rep(4.0, 6), rep(8.0, 6), rep(6.0, 6), rep(9.0, 6)),
+  Arr_Edyn   = c(rep(19.08, 6), rep(76.32, 6), rep(152.64, 6), rep(114.48, 6), rep(171.72, 6)),
+  Booth_Pdyn = c(rep(1.0, 6), rep(3.0, 6), rep(7.0, 6), rep(5.0, 6), rep(8.0, 6)),
+  Booth_Edyn = c(rep(19.08, 6), rep(57.24, 6), rep(133.56, 6), rep(95.40, 6), rep(152.64, 6))
 )
-grid(nx = NA, ny = NULL, lty = 2, col = "gray80")
-stripchart(
-  list(Array = array_dyn_power, Booth = booth_dyn_power),
-  vertical = TRUE, method = "jitter", jitter = 0.08,
-  pch = 16, col = rgb(0, 0, 0, 0.7), add = TRUE
-)
-
-# (b) Dynamic Energy Histogram + KDE
-breaks <- seq(0, 65, length.out = 6)
-bin_width <- diff(breaks)[1]
-h_arr <- hist(array_dyn_energy, breaks = breaks, plot = FALSE)
-h_boo <- hist(booth_dyn_energy, breaks = breaks, plot = FALSE)
-ymax <- max(h_arr$counts, h_boo$counts) * 1.20
-
-hist(
-  array_dyn_energy, breaks = breaks, ylim = c(0, ymax),
-  col = rgb(0.17, 0.42, 0.69, 0.35), border = col_array,
-  xlab = "Dynamic Energy (pJ)", ylab = "Batch Frequency",
-  main = "(b) Dynamic Energy Histogram", las = 1
-)
-grid(nx = NA, ny = NULL, lty = 2, col = "gray80")
-hist(
-  booth_dyn_energy, breaks = breaks, add = TRUE,
-  col = rgb(0.90, 0.52, 0.16, 0.35), border = col_booth
-)
-
-d_arr <- density(array_dyn_energy, from = 0, to = 65)
-d_boo <- density(booth_dyn_energy, from = 0, to = 65)
-lines(d_arr$x, d_arr$y * length(array_dyn_energy) * bin_width, col = col_array, lwd = 2)
-lines(d_boo$x, d_boo$y * length(booth_dyn_energy) * bin_width, col = col_booth, lwd = 2)
-
-legend(
-  "topright", title = "Architecture",
-  legend = c("Array", "Booth"),
-  fill = c(rgb(0.17, 0.42, 0.69, 0.35), rgb(0.90, 0.52, 0.16, 0.35)),
-  border = c(col_array, col_booth), bg = "white", cex = 0.9
-)
-
-# (c) Batch-Series Power Profile (5 Clusters)
-plot(
-  batch, array_dyn_power, type = "o", pch = 16, col = col_array, lwd = 2,
-  ylim = c(0, 9.5), xlab = "Test Batch Index (1 to 30)",
-  ylab = "Dynamic Power (mW)",
-  main = "(c) Batch-Series Power Profile (5 Clusters)", las = 1
-)
-grid(lty = 2, col = "gray80")
-lines(batch, booth_dyn_power, type = "o", pch = 15, col = col_booth, lwd = 2)
-legend(
-  "topleft", legend = c("Array", "Booth"),
-  col = c(col_array, col_booth), pch = c(16, 15),
-  lty = 1, lwd = 2, bg = "white", cex = 0.9
-)
-
-end_fig()
 
 # ==============================================================================
-# FIGURE 2: Normal Q-Q Plots of Paired Differences (Array - Booth)
-# ==============================================================================
-diff_dyn_power  <- array_dyn_power  - booth_dyn_power
-diff_tot_power  <- array_tot_power  - booth_tot_power
-diff_dyn_energy <- array_dyn_energy - booth_dyn_energy
-
-plot_qq_paired <- function(x, title_text) {
-  q <- qqnorm(x, plot.it = FALSE)
-  plot(
-    q$x, q$y,
-    pch = 21, bg = "#2e7d32", col = "black", cex = 1.2,
-    xlab = "Theoretical quantiles", ylab = "Ordered Values",
-    main = title_text, las = 1
-  )
-  grid(lty = 2, col = "gray80")
-  # OLS reference line (matches scipy.stats.probplot)
-  abline(lm(q$y ~ q$x), col = "#b71c1c", lwd = 2)
-  points(q$x, q$y, pch = 21, bg = "#2e7d32", col = "black", cex = 1.2)
-}
-
-start_fig("figure2_qq_plots.png")
-plot_qq_paired(diff_dyn_power,  "Paired Diff: Dynamic Power (mW)")
-plot_qq_paired(diff_tot_power,  "Paired Diff: Total Power (mW)")
-plot_qq_paired(diff_dyn_energy, "Paired Diff: Dynamic Energy (pJ)")
-end_fig()
-
-# ==============================================================================
-# FIGURE 3: Shapiro-Wilk Test Null Distribution & Observed W0
+# FIGURE 1: fig1_boxplot_fsw.png (Boxplot + Jitter + Mean)
 # ==============================================================================
 set.seed(42)
-w_null <- replicate(10000, unname(shapiro.test(rnorm(30))$statistic))
-dens_w <- density(w_null, from = 0.80, to = 1.00, n = 512)
-w_crit <- unname(quantile(w_null, 0.05))
+p1 <- ggplot(df, aes(x = Mode, y = f_sw)) +
+  geom_boxplot(fill = "gray92", color = "black", width = 0.5, outlier.shape = NA) +
+  geom_jitter(width = 0.12, size = 2.2, alpha = 0.75, color = col_booth) +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 3.5, color = col_array) +
+  labs(
+    title = "Distribution of Per-bit Switching Frequency Across Operating Modes",
+    x = "Operating Mode",
+    y = expression(bold("Per-bit Switching Frequency " * italic(f)[sw] * " (MHz)"))
+  ) +
+  theme_report()
 
-plot_shapiro_panel <- function(x, title_expr) {
-  sw <- shapiro.test(x)
-  w_obs <- unname(sw$statistic)
-  p_val <- sw$p.value
-  p_str <- ifelse(p_val < 0.001, "P < 0.001", sprintf("P = %.4f", p_val))
+ggsave("fig1_boxplot_fsw.png", plot = p1, width = 7.5, height = 5.0, dpi = 300)
 
-  xmin <- min(w_obs - 0.03, 0.80)
-  span <- 1.00 - xmin
-  ymax <- max(dens_w$y) * 1.12
+# ==============================================================================
+# FIGURE 2: fig_power_energy_bars.png (Grouped Bar Chart 1x2: P_dyn & E_dyn)
+# ==============================================================================
+df_mode_summary <- data.frame(
+  Mode = factor(rep(paste("Mode", 0:4), 2), levels = paste("Mode", 0:4)),
+  Architecture = factor(
+    rep(c("Array Multiplier", "Radix-4 Booth"), each = 5),
+    levels = c("Array Multiplier", "Radix-4 Booth")
+  ),
+  Pdyn = c(1.0, 4.0, 8.0, 6.0, 9.0, 1.0, 3.0, 7.0, 5.0, 8.0),
+  Edyn = c(19.08, 76.32, 152.64, 114.48, 171.72, 19.08, 57.24, 133.56, 95.40, 152.64)
+)
 
-  plot(
-    dens_w$x, dens_w$y, type = "n",
-    xlim = c(xmin, 1.00), ylim = c(0, ymax),
-    xlab = "Shapiro-Wilk Statistic (W)", ylab = expression(italic(f)(W)),
-    main = title_expr, las = 1, bty = "l"
+p2_a <- ggplot(df_mode_summary, aes(x = Mode, y = Pdyn, fill = Architecture)) +
+  geom_col(position = position_dodge(width = 0.72), width = 0.65, color = "black", size = 0.35) +
+  geom_text(
+    aes(label = sprintf("%.1f", Pdyn)),
+    position = position_dodge(width = 0.72),
+    vjust = -0.4, size = 3.1, family = "serif"
+  ) +
+  scale_fill_manual(values = c("Array Multiplier" = col_array, "Radix-4 Booth" = col_booth)) +
+  scale_y_continuous(limits = c(0, 11), expand = expansion(mult = c(0, 0.02))) +
+  labs(
+    title = "(a) Dynamic Power Comparison",
+    x = "Operating Mode",
+    y = expression(bold("Dynamic Power " * italic(P)[dyn] * " (mW)")),
+    fill = "Architecture"
+  ) +
+  theme_report() +
+  theme(legend.position = "top")
+
+p2_b <- ggplot(df_mode_summary, aes(x = Mode, y = Edyn, fill = Architecture)) +
+  geom_col(position = position_dodge(width = 0.72), width = 0.65, color = "black", size = 0.35) +
+  geom_text(
+    aes(label = sprintf("%.1f", Edyn)),
+    position = position_dodge(width = 0.72),
+    vjust = -0.4, size = 3.1, family = "serif"
+  ) +
+  scale_fill_manual(values = c("Array Multiplier" = col_array, "Radix-4 Booth" = col_booth)) +
+  scale_y_continuous(limits = c(0, 200), expand = expansion(mult = c(0, 0.02))) +
+  labs(
+    title = "(b) Dynamic Energy Comparison",
+    x = "Operating Mode",
+    y = expression(bold("Dynamic Energy " * italic(E)[dyn] * " (nJ)")),
+    fill = "Architecture"
+  ) +
+  theme_report() +
+  theme(legend.position = "top")
+
+p2 <- (p2_a | p2_b) + plot_layout(guides = "collect") & theme(legend.position = "top")
+ggsave("fig_power_energy_bars.png", plot = p2, width = 11.5, height = 5.0, dpi = 300)
+
+# ==============================================================================
+# FIGURE 3: fig_mode4_normal.png (Mode 4 Normal Density & Right-Tail Probability)
+# ==============================================================================
+mode4_tc <- df$Total_TC[df$Mode == "Mode 4"]
+mu_4     <- mean(mode4_tc)   # 15611.00
+sd_4     <- sd(mode4_tc)     # 169.64
+y0       <- 15750
+prob_gt  <- pnorm(y0, mean = mu_4, sd = sd_4, lower.tail = FALSE) # 0.2063 (20.63%)
+
+x_shade <- seq(y0, 16220, length.out = 300)
+df_shade <- data.frame(x = x_shade, y = dnorm(x_shade, mean = mu_4, sd = sd_4))
+df_obs4  <- data.frame(x = mode4_tc, y = 0)
+
+p3 <- ggplot(data.frame(x = c(15000, 16220)), aes(x = x)) +
+  geom_area(data = df_shade, aes(x = x, y = y), fill = col_array, alpha = 0.35) +
+  stat_function(fun = dnorm, args = list(mean = mu_4, sd = sd_4), color = col_booth, size = 1.1) +
+  geom_vline(xintercept = mu_4, linetype = "dashed", color = "black", size = 0.8) +
+  geom_vline(xintercept = y0, linetype = "dotted", color = col_array, size = 0.9) +
+  geom_point(data = df_obs4, aes(x = x, y = y), shape = 16, size = 2.6, color = "black") +
+  annotate(
+    "text", x = mu_4 - 35, y = dnorm(mu_4, mu_4, sd_4) * 0.95,
+    label = sprintf("mu == %.2f", mu_4), parse = TRUE, hjust = 1, family = "serif", size = 3.6
+  ) +
+  annotate(
+    "text", x = y0 + 25, y = dnorm(y0, mu_4, sd_4) * 1.15,
+    label = sprintf("P(Total TC > %d) = %.2f%%", y0, prob_gt * 100),
+    hjust = 0, color = col_array, fontface = "bold", family = "serif", size = 3.7
+  ) +
+  scale_x_continuous(limits = c(15000, 16220), breaks = seq(15000, 16200, by = 200)) +
+  labs(
+    title = expression(bold("Mode 4 Normal Distribution: ") * italic(N)(15611.00 * ", " * 169.64^2)),
+    x = "Total Input Transitions Total TC (counts)",
+    y = expression(bold("Probability Density " * italic(f)(y)))
+  ) +
+  theme_report()
+
+ggsave("fig_mode4_normal.png", plot = p3, width = 7.5, height = 5.0, dpi = 300)
+
+# ==============================================================================
+# FIGURE 4: fig_lsd_intervals.png (95% Fisher's LSD Confidence Intervals)
+# ==============================================================================
+aov_fit  <- aov(f_sw ~ Mode, data = df)
+ms_error <- summary(aov_fit)[[1]][["Mean Sq"]][2]
+df_error <- summary(aov_fit)[[1]][["Df"]][2]
+t_crit   <- qt(0.975, df = df_error)
+n_per_gp <- 6
+lsd_val  <- t_crit * sqrt(2 * ms_error / n_per_gp) # 0.4680 MHz
+
+mode_means <- tapply(df$f_sw, df$Mode, mean)
+pairs_idx  <- combn(5, 2)
+lsd_df <- do.call(rbind, lapply(seq_len(ncol(pairs_idx)), function(k) {
+  i <- pairs_idx[1, k]
+  j <- pairs_idx[2, k]
+  # Order so difference is positive (higher mean - lower mean)
+  if (mode_means[i] >= mode_means[j]) {
+    hi <- i; lo <- j
+  } else {
+    hi <- j; lo <- i
+  }
+  diff_val <- unname(mode_means[hi] - mode_means[lo])
+  data.frame(
+    Pair = sprintf("Mode %d - Mode %d", hi - 1, lo - 1),
+    Diff = diff_val,
+    Lower = diff_val - lsd_val,
+    Upper = diff_val + lsd_val
   )
-  grid(nx = NA, ny = NULL, lty = 2, col = "gray80")
+}))
 
-  # Shade critical region (W <= w_crit)
-  idx_crit <- dens_w$x <= w_crit
-  polygon(
-    c(dens_w$x[idx_crit], w_crit),
-    c(dens_w$y[idx_crit], 0),
-    col = rgb(0.27, 0.51, 0.71, 0.35), border = NA
+# Sort from largest difference at top to smallest at bottom
+lsd_df <- lsd_df[order(lsd_df$Diff), ]
+lsd_df$Pair <- factor(lsd_df$Pair, levels = lsd_df$Pair)
+
+p4 <- ggplot(lsd_df, aes(x = Diff, y = Pair)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = col_array, size = 0.8) +
+  geom_errorbarh(aes(xmin = Lower, xmax = Upper), height = 0.25, color = col_booth, size = 0.8) +
+  geom_point(size = 2.6, color = col_booth, shape = 16) +
+  geom_text(
+    aes(label = sprintf("+%.4f [%.4f, %.4f]", Diff, Lower, Upper)),
+    hjust = -0.08, size = 2.9, family = "serif"
+  ) +
+  scale_x_continuous(limits = c(-2, 68)) +
+  labs(
+    title = sprintf("95%% Fisher's LSD Confidence Intervals (LSD = %.4f MHz)", lsd_val),
+    x = "Difference in Mean Switching Frequency (MHz)",
+    y = "Mode Pair Comparison"
+  ) +
+  theme_report()
+
+ggsave("fig_lsd_intervals.png", plot = p4, width = 8.5, height = 5.5, dpi = 300)
+
+# ==============================================================================
+# FIGURE 5: fig2_regression_comparison.png (OLS Linear Regression Comparison)
+# ==============================================================================
+df_reg <- rbind(
+  data.frame(f_sw = df$f_sw, Pdyn = df$Arr_Pdyn, Architecture = "Array Multiplier"),
+  data.frame(f_sw = df$f_sw, Pdyn = df$Booth_Pdyn, Architecture = "Radix-4 Booth")
+)
+df_reg$Architecture <- factor(df_reg$Architecture, levels = c("Array Multiplier", "Radix-4 Booth"))
+
+lm_arr   <- lm(Arr_Pdyn ~ f_sw, data = df)
+lm_booth <- lm(Booth_Pdyn ~ f_sw, data = df)
+
+eq_arr <- sprintf(
+  "Array: P[dyn] == %.4f + %.4f * f[sw] ~~ (R^2 == %.4f)",
+  coef(lm_arr)[1], coef(lm_arr)[2], summary(lm_arr)$r.squared
+)
+eq_booth <- sprintf(
+  "Booth: P[dyn] == %.4f + %.4f * f[sw] ~~ (R^2 == %.4f)",
+  coef(lm_booth)[1], coef(lm_booth)[2], summary(lm_booth)$r.squared
+)
+
+p5 <- ggplot(df_reg, aes(x = f_sw, y = Pdyn, color = Architecture, shape = Architecture, fill = Architecture)) +
+  geom_smooth(method = "lm", se = TRUE, alpha = 0.18, size = 1.0) +
+  geom_point(size = 2.4, alpha = 0.85) +
+  scale_color_manual(values = c("Array Multiplier" = col_array, "Radix-4 Booth" = col_booth)) +
+  scale_fill_manual(values  = c("Array Multiplier" = col_array, "Radix-4 Booth" = col_booth)) +
+  scale_shape_manual(values = c("Array Multiplier" = 15, "Radix-4 Booth" = 16)) +
+  annotate("text", x = 2, y = 9.2, label = eq_arr, parse = TRUE, hjust = 0, color = col_array, family = "serif", size = 3.5) +
+  annotate("text", x = 2, y = 8.3, label = eq_booth, parse = TRUE, hjust = 0, color = col_booth, family = "serif", size = 3.5) +
+  labs(
+    title = expression(bold("Linear Regression of Dynamic Power ") * italic(P)[dyn] * bold(" vs. ") * italic(f)[sw]),
+    x = expression(bold("Per-bit Switching Frequency " * italic(f)[sw] * " (MHz)")),
+    y = expression(bold("Dynamic Power " * italic(P)[dyn] * " (mW)"))
+  ) +
+  theme_report() +
+  theme(legend.position = "bottom")
+
+ggsave("fig2_regression_comparison.png", plot = p5, width = 8.0, height = 5.5, dpi = 300)
+
+# ==============================================================================
+# FIGURE 6: fig_regression_diagnostics.png (Residuals vs Fitted & Normal Q-Q)
+# ==============================================================================
+df_diag <- rbind(
+  data.frame(
+    Fitted = fitted(lm_arr),
+    Resid  = residuals(lm_arr),
+    Architecture = "Array Multiplier"
+  ),
+  data.frame(
+    Fitted = fitted(lm_booth),
+    Resid  = residuals(lm_booth),
+    Architecture = "Radix-4 Booth"
   )
+)
+df_diag$Architecture <- factor(df_diag$Architecture, levels = c("Array Multiplier", "Radix-4 Booth"))
 
-  # Null density curve & critical threshold
-  lines(dens_w$x, dens_w$y, col = "#005f73", lwd = 2)
-  abline(v = w_crit, col = "gray30", lwd = 1.2)
+p6_a <- ggplot(df_diag, aes(x = Fitted, y = Resid, color = Architecture, shape = Architecture)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "black", size = 0.7) +
+  geom_point(size = 2.3, alpha = 0.85) +
+  scale_color_manual(values = c("Array Multiplier" = col_array, "Radix-4 Booth" = col_booth)) +
+  scale_shape_manual(values = c("Array Multiplier" = 15, "Radix-4 Booth" = 16)) +
+  labs(
+    title = "(a) Residuals vs. Fitted Values",
+    x = expression(bold("Fitted Values " * hat(italic(P))[dyn] * " (mW)")),
+    y = expression(bold("Residuals " * italic(e)[k] * " (mW)"))
+  ) +
+  theme_report()
 
-  # Observed W0 vertical line + point
-  abline(v = w_obs, col = "#b22222", lty = 2, lwd = 2)
-  points(w_obs, 0, pch = 16, col = "#b22222", cex = 1.6)
+p6_b <- ggplot(df_diag, aes(sample = Resid, color = Architecture, shape = Architecture)) +
+  stat_qq(size = 2.3, alpha = 0.85) +
+  stat_qq_line(size = 0.8) +
+  scale_color_manual(values = c("Array Multiplier" = col_array, "Radix-4 Booth" = col_booth)) +
+  scale_shape_manual(values = c("Array Multiplier" = 15, "Radix-4 Booth" = 16)) +
+  labs(
+    title = "(b) Normal Q-Q Plot of Residuals",
+    x = "Theoretical Quantiles",
+    y = "Ordered Residuals (mW)"
+  ) +
+  theme_report()
 
-  # Annotations (spaced cleanly to avoid overlapping lines)
-  text_x_obs <- w_obs + span * 0.22
-  text(
-    text_x_obs, ymax * 0.76,
-    labels = sprintf("W0 = %.4f\n(%s)", w_obs, p_str),
-    col = "#b22222", font = 2, cex = 0.9
-  )
-  arrows(
-    text_x_obs - span * 0.04, ymax * 0.67, w_obs + span * 0.005, ymax * 0.12,
-    col = "#b22222", length = 0.08, lwd = 1.2
-  )
+p6 <- (p6_a | p6_b) + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+ggsave("fig_regression_diagnostics.png", plot = p6, width = 11.5, height = 5.0, dpi = 300)
 
-  text(
-    w_crit - span * 0.22, ymax * 0.45,
-    labels = "Critical region\n(alpha = 0.05)", cex = 0.85
-  )
-  arrows(
-    w_crit - span * 0.16, ymax * 0.36, w_crit - 0.004, ymax * 0.02,
-    length = 0.08, lwd = 1
-  )
+# Display all 6 plots when running in browser/interactive sessions (e.g., rdrr.io)
+print(p1)
+print(p2)
+print(p3)
+print(p4)
+print(p5)
+print(p6)
 
-  text(
-    (w_crit + 1.00) / 2, ymax * 0.20,
-    labels = "Acceptance\nregion\n(1 - alpha)",
-    col = "#003049", font = 2, cex = 0.8
-  )
-}
-
-start_fig("figure3_shapiro_wilk.png")
-plot_shapiro_panel(diff_dyn_power,  expression(bold("(a) ") * italic(D)[P*",dyn"] * bold(" (Dynamic Power)")))
-plot_shapiro_panel(diff_tot_power,  expression(bold("(b) ") * italic(D)[P*",tot"] * bold(" (Total Power)")))
-plot_shapiro_panel(diff_dyn_energy, expression(bold("(c) ") * italic(D)[E*",dyn"] * bold(" (Dynamic Energy)")))
-end_fig()
+message("Successfully generated all 6 PNG figures at 300 DPI.")
