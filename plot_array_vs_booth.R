@@ -1,3 +1,4 @@
+options(repr.plot.width = 10, repr.plot.height = 6.5, repr.plot.res = 300)
 # ==============================================================================
 # Array vs Radix-4 Booth Multiplier - 6 Statistical Plots (MT2013)
 # Data source: Yeu_Cau_Ve_6_Bieu_Do_R_MT2013.docx (N = 30 Batches across 5 Modes)
@@ -89,7 +90,7 @@ p1 <- ggplot(df, aes(x = Mode, y = f_sw)) +
   ) +
   theme_report()
 
-ggsave("fig1_boxplot_fsw.png", plot = p1, width = 7.5, height = 5.0, dpi = 300)
+ggsave("fig1_boxplot_fsw.png", plot = p1, width = 7.5, height = 5.0, dpi = 600)
 
 # ==============================================================================
 # FIGURE 2: fig_power_energy_bars.png (Grouped Bar Chart 1x2: P_dyn & E_dyn)
@@ -141,7 +142,7 @@ p2_b <- ggplot(df_mode_summary, aes(x = Mode, y = Edyn, fill = Architecture)) +
   theme(legend.position = "top")
 
 p2 <- (p2_a | p2_b) + plot_layout(guides = "collect") & theme(legend.position = "top")
-ggsave("fig_power_energy_bars.png", plot = p2, width = 11.5, height = 5.0, dpi = 300)
+ggsave("fig_power_energy_bars.png", plot = p2, width = 11.5, height = 5.0, dpi = 600)
 
 # ==============================================================================
 # FIGURE 3: fig_mode4_normal.png (Mode 4 Normal Density & Right-Tail Probability)
@@ -179,7 +180,7 @@ p3 <- ggplot(data.frame(x = c(15000, 16220)), aes(x = x)) +
   ) +
   theme_report()
 
-ggsave("fig_mode4_normal.png", plot = p3, width = 7.5, height = 5.0, dpi = 300)
+ggsave("fig_mode4_normal.png", plot = p3, width = 7.5, height = 5.0, dpi = 600)
 
 # ==============================================================================
 # FIGURE 4: fig_lsd_intervals.png (95% Fisher's LSD Confidence Intervals)
@@ -231,7 +232,7 @@ p4 <- ggplot(lsd_df, aes(x = Diff, y = Pair)) +
   ) +
   theme_report()
 
-ggsave("fig_lsd_intervals.png", plot = p4, width = 8.5, height = 5.5, dpi = 300)
+ggsave("fig_lsd_intervals.png", plot = p4, width = 8.5, height = 5.5, dpi = 600)
 
 # ==============================================================================
 # FIGURE 5: fig2_regression_comparison.png (OLS Linear Regression Comparison)
@@ -270,7 +271,7 @@ p5 <- ggplot(df_reg, aes(x = f_sw, y = Pdyn, color = Architecture, shape = Archi
   theme_report() +
   theme(legend.position = "bottom")
 
-ggsave("fig2_regression_comparison.png", plot = p5, width = 8.0, height = 5.5, dpi = 300)
+ggsave("fig2_regression_comparison.png", plot = p5, width = 8.0, height = 5.5, dpi = 600)
 
 # ==============================================================================
 # FIGURE 6: fig_regression_diagnostics.png (Residuals vs Fitted & Normal Q-Q)
@@ -314,7 +315,7 @@ p6_b <- ggplot(df_diag, aes(sample = Resid, color = Architecture, shape = Archit
   theme_report()
 
 p6 <- (p6_a | p6_b) + plot_layout(guides = "collect") & theme(legend.position = "bottom")
-ggsave("fig_regression_diagnostics.png", plot = p6, width = 11.5, height = 5.0, dpi = 300)
+ggsave("fig_regression_diagnostics.png", plot = p6, width = 11.5, height = 5.0, dpi = 600)
 
 # Display all 6 plots when running in browser/interactive sessions (e.g., rdrr.io)
 print(p1)
