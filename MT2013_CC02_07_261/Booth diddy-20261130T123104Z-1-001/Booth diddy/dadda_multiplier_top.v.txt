@@ -1,0 +1,59 @@
+module dadda_multiplier_top (
+    input  wire signed [7:0] X,       // Tích số Multiplicand (8-bit signed)
+    input  wire signed [7:0] Y,       // Thừa số Multiplier (8-bit signed)
+    output wire signed [15:0] Product // Kết quả tích (16-bit signed)
+);
+
+    // Tín hiệu 4 hàng tích một phần 17-bit đã căn chỉnh
+    wire [16:0] pp0, pp1, pp2, pp3;
+
+    // Tín hiệu 2 hàng đầu ra sau khi thu gọn Dadda Tree
+    wire [16:0] row_out0, row_out1;
+
+    // Kết quả từ bộ cộng CLA 14-bit
+    wire [13:0] cla_sum;
+    wire        cla_cout;
+
+    // =========================================================================
+    // 1. KHỐI TẠO TÍCH MỘT PHẦN BOOTH (BOOTH PPG 4 ROWS 17-BIT)
+    // =========================================================================
+    booth_ppg_4rows_17bit ppg_inst (
+        .X(X),
+        .Y(Y),
+        .pp0(pp0),
+        .pp1(pp1),
+        .pp2(pp2),
+        .pp3(pp3)
+    );
+
+    // =========================================================================
+    // 2. KHỐI THU GỌN DADDA TREE (DADDA REDUCTION)
+    // =========================================================================
+    DaddaReduction dadda_inst (
+        .pp0(pp0),
+        .pp1(pp1),
+        .pp2(pp2),
+        .pp3(pp3),
+        .row_out0(row_out0),
+        .row_out1(row_out1)
+    );
+
+    // =========================================================================
+    // 3. TỔNG HỢP KẾT QUẢ ĐẦU RA PRODUCT (16-BIT)
+    // =========================================================================
+    // Bit 0 và Bit 1 gán trực tiếp do row_out1[1:0] = 2'b00 (không sinh carry)
+    assign Product[0] = row_out0[0];
+    assign Product[1] = row_out0[1];
+
+    // Bộ cộng CLA 14-bit tính toán từ Bit 2 đến Bit 15 (row_out0/1[15:2])
+    cla_14bit final_cla (
+        .a(row_out0[15:2]),
+        .b(row_out1[15:2]),
+        .sum(cla_sum),
+        .cout(cla_cout)
+    );
+
+    // Gán 14 bit còn lại của Product từ kết quả khối CLA
+    assign Product[15:2] = cla_sum;
+
+endmodule

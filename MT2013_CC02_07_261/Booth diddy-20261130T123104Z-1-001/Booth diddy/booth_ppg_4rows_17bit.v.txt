@@ -1,0 +1,52 @@
+module booth_ppg_4rows_17bit (
+    input  wire signed [7:0] X,       // Multiplicand (Tích số)
+    input  wire signed [7:0] Y,       // Multiplier (Thừa số)
+    output wire        [16:0] pp0,     // Hàng 1 (Shift 0)
+    output wire        [16:0] pp1,     // Hàng 2 (Shift 2)
+    output wire        [16:0] pp2,     // Hàng 3 (Shift 4)
+    output wire        [16:0] pp3      // Hàng 4 (Shift 6)
+);
+
+    // Bổ sung bit Y[-1] = 0 ở LSB theo thuật toán Booth Radix-4
+    wire [8:0] Y_ext = {Y, 1'b0};
+
+    // Tín hiệu hệ số factor 3-bit từ các bộ booth_encoder
+    wire signed [2:0] factor0, factor1, factor2, factor3;
+
+    // Tín hiệu tích một phần 10-bit thô từ các bộ partial_product_generator
+    wire signed [9:0] pp0_raw, pp1_raw, pp2_raw, pp3_raw;
+
+    wire be_0, be_1, be_2, be_3; 
+    // =========================================================================
+    // 1. CÁC BỘ MÃ HÓA BOOTH (BOOTH ENCODERS)
+    // =========================================================================
+    booth_encoder enc0 (.bits(Y_ext[2:0]), .factor(factor0));
+    booth_encoder enc1 (.bits(Y_ext[4:2]), .factor(factor1));
+    booth_encoder enc2 (.bits(Y_ext[6:4]), .factor(factor2));
+    booth_encoder enc3 (.bits(Y_ext[8:6]), .factor(factor3));
+
+    // =========================================================================
+    // 2. TẠO CÁC TÍCH MỘT PHẦN 10-BIT (PARTIAL PRODUCT GENERATORS)
+    // =========================================================================
+    partial_product_generator ppg0 (.a(X), .factor(factor0), .pp(pp0_raw));
+    partial_product_generator ppg1 (.a(X), .factor(factor1), .pp(pp1_raw));
+    partial_product_generator ppg2 (.a(X), .factor(factor2), .pp(pp2_raw));
+    partial_product_generator ppg3 (.a(X), .factor(factor3), .pp(pp3_raw));
+
+  
+     assign be_0 = ~pp0_raw[9];
+     assign be_1 = ~pp1_raw[9];
+     assign be_2 = ~pp2_raw[9];
+     assign be_3 = ~pp3_raw[9]; 
+
+    
+    assign pp0 = {1'b1, be_3, 1'b1, be_2, 1'b1, be_0, pp0_raw[9], pp0_raw};
+
+    assign pp1 = {2'b0, pp3_raw[8:7],pp2_raw[8], be_1, pp1_raw[8:0], 2'b00};
+
+    assign pp2 = {4'b0,  pp3_raw[6], pp2_raw[7:0], 4'b0000};
+
+  
+    assign pp3 = {5'b0, pp3_raw[5:0],  6'b000000};
+
+endmodule

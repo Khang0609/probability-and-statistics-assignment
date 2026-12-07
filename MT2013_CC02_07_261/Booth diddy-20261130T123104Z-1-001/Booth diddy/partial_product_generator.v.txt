@@ -1,0 +1,22 @@
+module partial_product_generator (
+    input  wire signed [7:0] a,
+    input  wire signed [2:0] factor,
+    output reg  signed [9:0] pp
+);
+
+wire signed [9:0] a_ext;
+
+assign a_ext = {{2{a[7]}}, a};
+
+always @(*) begin
+    case (factor)
+         3'sd0: pp = 10'sd0;
+         3'sd1: pp = a_ext;
+        -3'sd1: pp = -a_ext;
+         3'sd2: pp = a_ext <<< 1;
+        -3'sd2: pp = -(a_ext <<< 1);
+        default: pp = 10'sd0;
+    endcase
+end
+
+endmodule

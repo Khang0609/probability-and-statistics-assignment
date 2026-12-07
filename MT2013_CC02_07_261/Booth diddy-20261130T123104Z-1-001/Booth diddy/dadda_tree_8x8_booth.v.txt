@@ -1,0 +1,81 @@
+module DaddaReduction (
+    // 4 tích một phần đã căn chỉnh bit (17 bit)
+    input  wire [16:0] pp0, // Radix-4 PP0 (Shift 0)
+    input  wire [16:0] pp1, // Radix-4 PP1 (Shift 2)
+    input  wire [16:0] pp2, // Radix-4 PP2 (Shift 4)
+    input  wire [16:0] pp3, // Radix-4 PP3 (Shift 6)
+
+    // 2 dòng đầu ra để đưa vào bộ cộng cuối CLA
+    output wire [16:0] row_out0,
+    output wire [16:0] row_out1
+);
+
+    // Tín hiệu trung gian Stage 1
+    wire s6, s7, s8, s9, s10, s11, s12;
+    wire c7, c8, c9, c10, c11, c12, c13;
+
+    // Tín hiệu trung gian Stage 2
+    wire a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14;
+    wire b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15;
+
+    // =========================================================================
+    // STAGE 1: Giảm các cột có độ cao 4 xuống độ cao 3 (5 FA, 2 HA)
+    // =========================================================================
+    // Cột 6 (4 bit: pp0, pp1, pp2, pp3) -> HA lấy 2 bit
+    half_adder f0 (.a(pp0[6]), .b(pp1[6]), .sum(s6), .carry(c7));
+
+    // Cột 7-11 (4 bit + 1 carry từ cột trước) -> FA lấy 3 bit
+    full_adder f1 (.a(pp0[7]),  .b(pp1[7]),  .cin(pp2[7]),  .sum(s7),  .carry(c8));
+    full_adder f2 (.a(pp0[8]),  .b(pp1[8]),  .cin(pp2[8]),  .sum(s8),  .carry(c9));
+    full_adder f3 (.a(pp0[9]),  .b(pp1[9]),  .cin(pp2[9]),  .sum(s9),  .carry(c10));
+    full_adder f4 (.a(pp0[10]), .b(pp1[10]), .cin(pp2[10]), .sum(s10), .carry(c11));
+    full_adder f5 (.a(pp0[11]), .b(pp1[11]), .cin(pp2[11]), .sum(s11), .carry(c12));
+
+    // Cột 12 -> HA lấy 2 bit
+    half_adder f6 (.a(pp0[12]), .b(pp1[12]), .sum(s12), .carry(c13));
+
+    // =========================================================================
+    // STAGE 2: Giảm các cột từ độ cao 3 xuống độ cao 2 (9 FA, 2 HA)
+    // =========================================================================
+    // Cột 4 (3 bit: pp0, pp1, pp2)
+    half_adder g0 (.a(pp0[4]), .b(pp1[4]), .sum(a4), .carry(b5));
+
+    // Cột 5 (3 bit + b5 từ cột 4)
+    full_adder g1 (.a(pp0[5]), .b(pp1[5]), .cin(pp2[5]), .sum(a5), .carry(b6));
+
+    // Cột 6 (s6, pp2[6], pp3[6] + b6)
+    full_adder g2 (.a(s6), .b(pp2[6]), .cin(pp3[6]), .sum(a6), .carry(b7));
+
+    // Cột 7-11 (s_i, carry_stage1, bit chưa giảm + b_i)
+    full_adder g3 (.a(s7),  .b(c7),  .cin(pp3[7]),  .sum(a7),  .carry(b8));
+    full_adder g4 (.a(s8),  .b(c8),  .cin(pp3[8]),  .sum(a8),  .carry(b9));
+    full_adder g5 (.a(s9),  .b(c9),  .cin(pp3[9]),  .sum(a9),  .carry(b10));
+    full_adder g6 (.a(s10), .b(c10), .cin(pp3[10]), .sum(a10), .carry(b11));
+    full_adder g7 (.a(s11), .b(c11), .cin(pp3[11]), .sum(a11), .carry(b12));
+
+    // Cột 12
+    full_adder g8 (.a(s12), .b(c12), .cin(pp2[12]), .sum(a12), .carry(b13));
+
+    // Cột 13
+    full_adder g9 (.a(pp0[13]), .b(pp1[13]), .cin(c13), .sum(a13), .carry(b14));
+
+    // Cột 14
+    half_adder g10 (.a(pp0[14]), .b(pp1[14]), .sum(a14), .carry(b15));
+
+    // =========================================================================
+    // TỔNG HỢP 2 HÀNG ĐẦU RA (ROW 0 & ROW 1)
+    // =========================================================================
+    assign row_out0 = {
+        pp3[16:15], 
+        a14, a13, a12, a11, a10, a9, a8, a7, a6, a5, a4, 
+        pp2[3], pp1[2], pp0[1:0]
+    };
+
+    assign row_out1 = {
+        1'b0, 
+        b15, b14, b13, b12, b11, b10, b9, b8, b7, b6, b5, 
+        pp2[4], pp0[3:2], 2'b0
+    };
+
+endmodule
+

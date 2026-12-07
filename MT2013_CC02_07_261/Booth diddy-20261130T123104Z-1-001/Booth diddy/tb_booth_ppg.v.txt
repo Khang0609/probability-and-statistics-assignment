@@ -1,0 +1,72 @@
+module tb_booth_pp;
+
+reg signed [7:0] a;
+reg [2:0] booth_bits;
+
+wire signed [2:0] factor;
+wire signed [9:0] pp;
+
+integer ai, gi;
+integer expected, expected_factor;
+integer errors;
+
+booth_encoder uut_encoder (
+    .bits(booth_bits),
+    .factor(factor)
+);
+
+partial_product_generator uut_ppg (
+    .a(a),
+    .factor(factor),
+    .pp(pp)
+);
+
+function integer ref_factor;
+    input [2:0] code;
+    begin
+        case (code)
+            3'b000, 3'b111: ref_factor =  0;
+            3'b001, 3'b010: ref_factor =  1;
+            3'b011:         ref_factor =  2;
+            3'b100:         ref_factor = -2;
+            3'b101, 3'b110: ref_factor = -1;
+            default:        ref_factor =  0;
+        endcase
+    end
+endfunction
+
+initial begin
+    errors = 0;
+
+    for (ai = -128; ai <= 127; ai = ai + 1) begin
+        for (gi = 0; gi < 8; gi = gi + 1) begin
+            a = ai;
+            booth_bits = gi;
+            #1;
+
+            expected_factor = ref_factor(booth_bits);
+            expected = ai * expected_factor;
+
+            if (($signed(factor) !== expected_factor) ||
+                ($signed(pp) !== expected)) begin
+
+                errors = errors + 1;
+
+                if (errors <= 10)
+                    $display(
+                        "FAIL: A=%0d group=%b factor=%0d PP=%0d expected=%0d",
+                        a, booth_bits, factor, pp, expected
+                    );
+            end
+        end
+    end
+
+    if (errors == 0)
+        $display("PASS: All 2048 cases");
+    else
+        $display("FAIL: %0d cases", errors);
+
+    $finish;
+end
+
+endmodule

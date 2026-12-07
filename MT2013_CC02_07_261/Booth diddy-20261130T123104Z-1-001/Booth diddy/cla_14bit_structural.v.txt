@@ -1,0 +1,38 @@
+// Module CLA 14-bit xử lý từ bit 2 đến bit 15
+// Cấu trúc: [ha tại Bit 15] - [fa tại Bit 14] - [12-bit CLA tại Bit 2..13]
+module cla_14bit (
+    input  wire [13:0] a,    // row_out0[15:2]
+    input  wire [13:0] b,    // row_out1[15:2]
+    output wire [13:0] sum,  // Product[15:2]
+    output wire        cout
+);
+    wire c4, c8, c12;  // Carry nội bộ khối 12-bit CLA
+    wire c13;          // Carry từ fa bit 14 truyền sang ha bit 15
+    wire p13, g13_ha;  // Tín hiệu tạm cho ha bit 15
+
+    // 1. Bit 2 đến Bit 13 (12 bit thấp): Khối 12-bit CLA
+    // Do bit 0 và 1 không sinh carry, cin của khối CLA này cố định bằng 1'b0
+    cla_4bit cla0 (.a(a[3:0]),   .b(b[3:0]),   .cin(1'b0), .sum(sum[3:0]),   .cout(c4));
+    cla_4bit cla1 (.a(a[7:4]),   .b(b[7:4]),   .cin(c4),   .sum(sum[7:4]),   .cout(c8));
+    cla_4bit cla2 (.a(a[11:8]),  .b(b[11:8]),  .cin(c8),   .sum(sum[11:8]),  .cout(c12));
+
+    // 2. Bit 14: Full Adder (fa)
+    full_adder fa14 (
+        .a(a[12]), 
+        .b(b[12]), 
+        .cin(c12), 
+        .sum(sum[12]), 
+        .carry(c13)
+    );
+
+    // 3. Bit 15 (MSB): Half Adder (ha)
+    half_adder ha15 (
+        .a(a[13]), 
+        .b(b[13]), 
+        .sum(p13), 
+        .carry(g13_ha)
+    );
+    assign sum[13] = p13 ^ c13;
+    assign cout    = g13_ha | (p13 & c13);
+
+endmodule

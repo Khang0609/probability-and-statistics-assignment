@@ -1,0 +1,64 @@
+module modified_booth_table2 (
+    input  wire signed [7:0] x,
+    input  wire signed [7:0] y,
+
+    output wire [8:0] pp1,
+    output wire [8:0] pp2,
+    output wire [8:0] pp3,
+    output wire [8:0] pp4,
+
+    output wire [3:0] e,
+
+    output wire [16:0] row1,
+    output wire [16:0] row2,
+    output wire [16:0] row3,
+    output wire [16:0] row4
+);
+
+    // Four Radix-4 Booth groups
+    booth_radix4_ppg PPG1 (
+        .x(x),
+        .booth_bits({y[1:0], 1'b0}),
+        .pp(pp1),
+        .e(e[0])
+    );
+
+    booth_radix4_ppg PPG2 (
+        .x(x),
+        .booth_bits(y[3:1]),
+        .pp(pp2),
+        .e(e[1])
+    );
+
+    booth_radix4_ppg PPG3 (
+        .x(x),
+        .booth_bits(y[5:3]),
+        .pp(pp3),
+        .e(e[2])
+    );
+
+    booth_radix4_ppg PPG4 (
+        .x(x),
+        .booth_bits(y[7:5]),
+        .pp(pp4),
+        .e(e[3])
+    );
+
+    // Table 2: Sign-corrected partial product rows
+    assign row1 = {
+        5'b0, ~e[0], e[0], e[0], pp1
+    };
+
+    assign row2 = {
+        4'b0, 1'b1, ~e[1], pp2, 2'b0
+    };
+
+    assign row3 = {
+        2'b0, 1'b1, ~e[2], pp3, 4'b0
+    };
+
+    assign row4 = {
+        1'b1, ~e[3], pp4, 6'b0
+    };
+
+endmodule

@@ -1,0 +1,38 @@
+module booth_radix4_ppg (
+    input  wire signed [7:0] x,
+    input  wire        [2:0] booth_bits,
+    output wire        [8:0] pp,
+    output wire              e
+);
+
+    wire signed [9:0] x_ext;
+    reg  signed [9:0] pp_full;
+
+    assign x_ext = {{2{x[7]}}, x};
+
+    always @(*) begin
+        case (booth_bits)
+            3'b000, 3'b111:
+                pp_full = 10'sd0;
+
+            3'b001, 3'b010:
+                pp_full = x_ext;
+
+            3'b011:
+                pp_full = x_ext <<< 1;
+
+            3'b100:
+                pp_full = -(x_ext <<< 1);
+
+            3'b101, 3'b110:
+                pp_full = -x_ext;
+
+            default:
+                pp_full = 10'sd0;
+        endcase
+    end
+
+    assign pp = pp_full[8:0];
+    assign e  = pp_full[9];
+
+endmodule

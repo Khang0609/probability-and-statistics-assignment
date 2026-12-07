@@ -1,0 +1,20 @@
+module booth_encoder (
+    input  wire [2:0] bits,
+    output reg signed [2:0] factor
+);
+
+always @(*) begin
+    case (bits)
+        3'b000: factor =  3'sd0;
+        3'b001: factor =  3'sd1;
+        3'b010: factor =  3'sd1;
+        3'b011: factor =  3'sd2;
+        3'b100: factor = -3'sd2;
+        3'b101: factor = -3'sd1;
+        3'b110: factor = -3'sd1;
+        3'b111: factor =  3'sd0;
+        default: factor = 3'sd0;
+    endcase
+end
+
+endmodule
